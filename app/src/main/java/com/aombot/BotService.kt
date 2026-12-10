@@ -381,7 +381,7 @@ class BotService : Service() {
                         Thread.sleep(1000)
                     }
                 }
-            } catch (_: InterruptedException) {
+            } catch (ie: InterruptedException) {
             } catch (e: Exception) {
                 BotLog.add("Bot error: ${e.message}")
                 status("Error: ${e.message}")
@@ -423,46 +423,48 @@ class BotService : Service() {
         }
 
         private fun runStep(s: Step, cfg: Config): Boolean {
-            when (s.type) {
-                StepType.WAIT -> { pause(s.waitMs); return true }
+            return when (s.type) {
+                StepType.WAIT -> { pause(s.waitMs); true }
                 StepType.BACK -> {
                     val ok = TapService.instance?.back() ?: false
-                    pause(s.waitMs); return ok
+                    pause(s.waitMs); ok
                 }
                 StepType.TAP_POINT -> {
                     val bmp = grab()
                     val w = bmp?.width ?: screenW
                     val h = bmp?.height ?: screenH
                     tap((s.x * w).toInt(), (s.y * h).toInt())
-                    pause(s.waitMs); return true
+                    pause(s.waitMs); true
                 }
-                StepType.FIND_TAP -> {
-                    val tpl = Template.load(Store.templateFile(this@BotService, s.template))
-                    if (tpl == null) {
-                        BotLog.add("  picture \"${s.template}\" not captured yet")
-                        return false
-                    }
-                    val deadline = System.currentTimeMillis() + s.timeoutMs
-                    var best = 0f
-                    while (running) {
-                        val bmp = grab()
-                        if (bmp != null) {
-                            val r = Matcher.find(Frame(bmp), tpl, s.threshold, cfg.colorTolerance)
-                            if (r.score > best) best = r.score
-                            if (r.found) {
-                                BotLog.add("  tap ${s.template} (match ${pct(r.score)})")
-                                tap(r.cx, r.cy)
-                                pause(s.waitMs)
-                                return true
-                            }
-                        }
-                        if (System.currentTimeMillis() > deadline) break
-                        Thread.sleep(350)
-                    }
-                    BotLog.add("  ${s.template} not seen (best ${pct(best)})")
-                    return false
-                }
+                StepType.FIND_TAP -> findAndTap(s, cfg)
             }
+        }
+
+        private fun findAndTap(s: Step, cfg: Config): Boolean {
+            val tpl = Template.load(Store.templateFile(this@BotService, s.template))
+            if (tpl == null) {
+                BotLog.add("  picture \"${s.template}\" not captured yet")
+                return false
+            }
+            val deadline = System.currentTimeMillis() + s.timeoutMs
+            var best = 0f
+            while (running) {
+                val bmp = grab()
+                if (bmp != null) {
+                    val r = Matcher.find(Frame(bmp), tpl, s.threshold, cfg.colorTolerance)
+                    if (r.score > best) best = r.score
+                    if (r.found) {
+                        BotLog.add("  tap ${s.template} (match ${pct(r.score)})")
+                        tap(r.cx, r.cy)
+                        pause(s.waitMs)
+                        return true
+                    }
+                }
+                if (System.currentTimeMillis() > deadline) break
+                Thread.sleep(350)
+            }
+            BotLog.add("  ${s.template} not seen (best ${pct(best)})")
+            return false
         }
 
         /** After a failed task, close any open window with pictures named close*. */

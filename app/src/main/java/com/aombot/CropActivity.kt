@@ -55,7 +55,7 @@ class CropActivity : Activity() {
             setBackgroundColor(Color.argb(210, 25, 25, 25))
             setPadding(12, 6, 12, 6)
         }
-        val hint = TextView(this).apply {
+        val hintTxt = TextView(this).apply {
             text = "Drag a box around the button"
             setTextColor(Color.WHITE); textSize = 12f
             setPadding(8, 0, 16, 0)
@@ -67,10 +67,10 @@ class CropActivity : Activity() {
         }
         val pick = Button(this).apply { text = "Names"; setOnClickListener { pickName() } }
         val move = Button(this).apply { text = "⇅"; setOnClickListener { movePanel() } }
-        val save = Button(this).apply { text = "Save"; setOnClickListener { save() } }
+        val saveBtn = Button(this).apply { text = "Save"; setOnClickListener { saveCrop() } }
         val cancel = Button(this).apply { text = "Cancel"; setOnClickListener { finish() } }
-        panel.addView(hint); panel.addView(nameEdit); panel.addView(pick)
-        panel.addView(move); panel.addView(save); panel.addView(cancel)
+        panel.addView(hintTxt); panel.addView(nameEdit); panel.addView(pick)
+        panel.addView(move); panel.addView(saveBtn); panel.addView(cancel)
         root.addView(panel, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         setContentView(root)
     }
@@ -93,7 +93,7 @@ class CropActivity : Activity() {
             .show()
     }
 
-    private fun save() {
+    private fun saveCrop() {
         val name = Store.cleanName(nameEdit.text.toString())
         if (name.isEmpty()) { toast("Type a name or tap Names"); return }
         val r = cropView.selection()
