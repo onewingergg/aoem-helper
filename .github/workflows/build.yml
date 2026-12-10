@@ -1,0 +1,47 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Restore signing key
+        run: base64 -d app/aombot.keystore.b64 > app/aombot.keystore
+
+      - name: Build
+        run: gradle :app:assembleRelease --stacktrace --no-daemon
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk AoEM-Helper.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AoEM-Helper
+          path: AoEM-Helper.apk
+
+      - name: Publish download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest AoEM-Helper.apk \
+            --title "AoEM Helper (build ${{ github.run_number }})" \
+            --notes "Download AoEM-Helper.apk below and open it on your phone to install."
